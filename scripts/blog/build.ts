@@ -7,7 +7,7 @@ import { TESTIMONIALS } from '../../src/content/homeInfo';
 import { canonicalUrl, PAGES, SITE_URL, STATIC_PAGES } from '../../src/content/seo';
 import type { AboutPageData, ArticleCard, Author, Image, SiteAssets } from '../../src/blog/types';
 import { aboutJsonLd, articleJsonLd, blogIndexJsonLd } from './jsonLd';
-import { imageSize, internalPath, PUBLIC_DIR, renderBody, type Issues, type RenderedBody } from './markdown';
+import { checkAlt, imageSize, internalPath, PUBLIC_DIR, renderBody, type Issues, type RenderedBody } from './markdown';
 import { aboutPageSchema, authorsSchema, blogIndexSchema, describeZodError, frontmatterSchema, SLUG, type Frontmatter } from './schema';
 
 // The blog, built after the app (`npm run build`, see package.json): every article in
@@ -172,6 +172,7 @@ for (const name of fs.readdirSync(BLOG_DIR).filter((f) => f.endsWith('.md')).sor
   const fm = result.data;
   if (fm.updated && fm.updated < fm.date) issues.warn(`updated (${fm.updated}) is before date (${fm.date})`);
   checkLengths(issues, fm.title, fm.description);
+  checkAlt(fm.coverAlt, 'coverAlt', issues);
 
   const size = await imageSize(fm.cover);
   if (!size) issues.fail(`cover ${fm.cover} not found in public${fm.cover}`);
@@ -260,14 +261,20 @@ if (indexResult.success) {
 
 if (published.length && indexResult.success) checkLengths(issuesFor(relative(indexFile)), indexResult.data.title.replace(TITLE_SUFFIX, ''), indexResult.data.description);
 
-// Every file in public/images/blog/ and public/images/about/, used or not.
+// Every file in public/images/blog/ and public/images/about/, used or not, including those in
+// an article's own folder (public/images/blog/<folder>/), whose name is checked as a slug.
 for (const dir of IMAGE_DIRS) {
   const full = path.join(PUBLIC_DIR, dir);
   if (!fs.existsSync(full)) continue;
-  for (const name of fs.readdirSync(full)) {
-    const issues = issuesFor(`public/${dir}/${name}`);
-    if (!IMAGE_FILE_NAME.test(name)) issues.warn('name it in lowercase words joined by hyphens, e.g. undangan-digital-friends.webp');
-    const bytes = fs.statSync(path.join(full, name)).size;
+  for (const entry of fs.readdirSync(full, { recursive: true, withFileTypes: true })) {
+    const rel = path.relative(full, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
+    const issues = issuesFor(`public/${dir}/${rel}`);
+    if (entry.isDirectory()) {
+      if (!SLUG.test(entry.name)) issues.warn('name the folder in lowercase words joined by hyphens, e.g. cara-membalas-undangan');
+      continue;
+    }
+    if (!IMAGE_FILE_NAME.test(entry.name)) issues.warn('name it in lowercase words joined by hyphens, e.g. undangan-digital-friends.webp');
+    const bytes = fs.statSync(path.join(entry.parentPath, entry.name)).size;
     if (bytes > MAX_IMAGE_BYTES) issues.warn(`${Math.round(bytes / 1024)} KB; keep images under ${MAX_IMAGE_BYTES / 1024} KB (WebP, at most 1600px wide)`);
   }
 }

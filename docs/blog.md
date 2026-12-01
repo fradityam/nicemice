@@ -25,21 +25,20 @@ first, then the WhatsApp box.
 While nothing is published, there's no `dist/blog.html`. `/blog` (and `/blog/`) then stay the
 app's "Segera Hadir" page, marked noindex, exactly as before.
 
-> **When the first article is published:** add a link to `/blog` in the site's footer
-> (`src/components/home/SiteFooter.tsx`). Until then the app doesn't link to the blog.
+The footer (`src/components/home/SiteFooter.tsx`, on the app and on the static pages) links to
+`/blog` ("Blog", beside "Tentang Kami").
 
 ## Adding an article
 
-1. Put the cover (and any other images) in `public/images/blog/`. Use WebP, at most 1600px
-   wide, under 300 KB, with a lowercase-hyphenated name, e.g. `tema-friends-sampul.webp`.
+1. Put the cover (and any other images) in `public/images/blog/`, or in a folder of their own
+   there (`public/images/blog/cara-membalas-undangan/`). Use WebP, at most 1600px wide, under
+   300 KB, with a lowercase-hyphenated name, e.g. `tema-friends-sampul.webp`.
    Keep the original photo (JPEG, full size) in `content/images-src/` (see "Original images").
 2. Create `content/blog/<slug>.md`. The file name is the address: lowercase letters, digits
    and hyphens (`cara-memilih-tema-undangan.md` → `/blog/cara-memilih-tema-undangan`).
 3. Write the frontmatter (below) with `draft: true`, then the body.
 4. Run `npm run build`. Fix anything marked `ERROR` (the build stops on it); read the `warn` lines.
 5. To publish, set `draft: false` and push to `main`.
-
-`content/blog/contoh-artikel.md` is a placeholder (a draft) that shows every feature.
 
 ## Frontmatter
 
@@ -89,8 +88,12 @@ has Blog and BreadcrumbList.
 Plain Markdown (no MDX, and raw HTML isn't shown), plus GitHub's tables and task lists.
 
 - Start sections at `##`. The title is the page's only H1. Don't skip levels (`##` → `####`).
-- Every image needs alt text: `![What the photo shows](/images/blog/file.webp)`. The build adds
-  its width and height and loads it lazily.
+- Every image needs alt text: `![What the image means here](/images/blog/file.webp)` (see
+  "Alt text" below). The build adds its width and height and loads it lazily.
+- A quote (`> …`) gets a small "Salin" button that copies its text, for the message templates
+  readers copy and paste. The page script adds it (only with JavaScript and a clipboard, so
+  without them the quote is simply text); it says "Tersalin!" for 2 seconds, announces it to
+  screen readers, and sends no Analytics event.
 - Link to the site's pages with paths: `[demo Friends](/template/friends)`, `[artikel lain](/blog/slug)`.
   Aim for at least 2 per article. Links to other sites get `rel="noopener"`.
 - Two extras:
@@ -111,6 +114,30 @@ must be one with a demo page in `src/content/seo.ts` (`friends`, `lalaland`, `no
 Clicks on any WhatsApp link send `whatsapp_click` to Analytics, the same event as the app
 sends: `button` is `blog_inline` for a box in the body, `blog_cta` for the closing one,
 `top_bar` for the announcement bar.
+
+## Alt text
+
+Alt text is what a screen reader says instead of the image, and what search engines read. It
+applies to `coverAlt` and to every image in the body.
+
+- **Say what the image means for its section, not everything in it.** A phone showing an
+  invitation is "Undangan digital di HP yang sudah menyebut nama tamu, tinggal dibuka dengan satu
+  ketukan.", not a list of the flowers, the polaroid and the button.
+- **1-2 sentences.** For a chart or infographic, give its key number in the alt text and put the
+  full figures in a table right below it, so everyone can read them as text.
+- **Never start with "Gambar", "Foto" or "Ilustrasi".** Screen readers already announce an image.
+- **No keyword stuffing.** Write it for a person; a keyword belongs there only if it's naturally
+  what the image shows.
+- **No pure design cues** ("latar kuning", "bunga di pojok") unless they matter to the point.
+- **Descriptive file names**, lowercase and hyphenated: `rsvp-undangan-pernikahan-digital.webp`,
+  not `IMG_2031.webp`.
+- **`alt=""` only for decorative images**, ones that add nothing to the text (a divider, a
+  background pattern). Write it as `![""](/images/blog/garis-pemisah.webp)`; the page gets
+  `alt=""` and screen readers skip the image. An image with no alt at all, `![](…)`, stops the
+  build. The cover is the link preview's image too, so `coverAlt` can't be empty.
+
+The build warns when alt text starts with "Gambar", "Foto", "Ilustrasi" (or "image", "photo",
+"picture"), is over 250 characters, or looks like a file name. The rest is up to the writer.
 
 ## Authors: `content/authors.json`
 
@@ -148,8 +175,7 @@ and `clusterLabel`, each cluster's label as shown above an article's title:
 }
 ```
 
-The labels aren't links yet. The other values are placeholders; fill them in before the first
-article is published.
+The labels aren't links yet.
 
 ## The About page: `content/pages/tentang-kami.yaml`
 
@@ -220,7 +246,8 @@ node -e "require('sharp')('content/images-src/about/fadil-ratu.jpg').rotate().ex
 | ERROR | More than one `pillar: true` in a cluster |
 | ERROR | An `author` isn't in `content/authors.json` or is listed twice; a slug in `related` has no article |
 | ERROR | The body has an H1 |
-| ERROR | An image (cover or in the body) has no alt text, isn't in `public/images/blog/`, or the file is missing |
+| ERROR | An image (cover or in the body) has no alt text, isn't in `public/images/blog/`, or the file is missing (`![""](…)` marks a decorative body image and is fine) |
+| warn | Alt text starts with "Gambar", "Foto" or "Ilustrasi", is over 250 characters, or looks like a file name |
 | ERROR | Unknown `:::`/`::` directive, or `::demo` with a theme that has no demo |
 | ERROR | A published article's `cluster` has no label in `content/blog.json` `clusterLabel` (a warning while all its articles are drafts) |
 | ERROR | A published article's author has a site-path `url` that isn't a page (`PAGES` or `STATIC_PAGES` in `src/content/seo.ts`, `/blog`, or a published article; the `#…` part is ignored), or that points to `/tentang-kami#<slug>` with no such person in its `team`. While all their articles are drafts, this is only a warning |

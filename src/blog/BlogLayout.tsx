@@ -13,7 +13,53 @@ import type { ArticleCard, PageHead, SiteAssets } from './types';
 
 // The page view, and whatsapp_click for every WhatsApp link (data-wa-button), as the app does
 // (src/analytics.ts): same event and parameters, the address without ?to=.
+// Then a "Salin" button on every quote in an article's body (the message templates), which
+// copies its text. The buttons are added here, so without JavaScript (or a clipboard) there
+// are none. They send no Analytics event.
 const PAGE_SCRIPT = `(function () {
+  var quotes = document.querySelectorAll('.blog-body blockquote');
+  if (!quotes.length || !navigator.clipboard || !window.isSecureContext) return;
+  var status = document.createElement('p');
+  status.className = 'sr-only';
+  status.setAttribute('role', 'status');
+  document.body.appendChild(status);
+  var LABEL = 'Salin template pesan';
+  Array.prototype.forEach.call(quotes, function (quote) {
+    var paragraphs = quote.querySelectorAll('p');
+    var text = paragraphs.length
+      ? Array.prototype.map.call(paragraphs, function (p) { return p.textContent.trim(); }).join('\\n\\n')
+      : quote.textContent.trim();
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'blog-copy';
+    button.textContent = 'Salin';
+    button.setAttribute('aria-label', LABEL);
+    var timer;
+    button.addEventListener('click', function () {
+      navigator.clipboard.writeText(text).then(
+        function () { show('Tersalin!', 'Template pesan tersalin', true); },
+        function () { show('Gagal menyalin', 'Gagal menyalin, salin teksnya secara manual', false); }
+      );
+    });
+    // The label always contains the visible text (WCAG 2.5.3); the status line is what
+    // screen readers announce.
+    function show(visible, spoken, ok) {
+      clearTimeout(timer);
+      button.textContent = visible;
+      button.setAttribute('aria-label', visible);
+      button.classList.toggle('is-copied', ok);
+      status.textContent = spoken;
+      timer = setTimeout(function () {
+        button.textContent = 'Salin';
+        button.setAttribute('aria-label', LABEL);
+        button.classList.remove('is-copied');
+        status.textContent = '';
+      }, 2000);
+    }
+    quote.appendChild(button);
+  });
+})();
+(function () {
   if (!window.gtag) return;
   var url = new URL(location.href);
   url.searchParams.delete('to');

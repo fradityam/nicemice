@@ -65,6 +65,18 @@ export function internalPath(href: string): string | undefined {
 
 const DEMO_TITLE_SUFFIX = / \| Nice Mice$/;
 
+/** The alt text that marks a body image as decorative: ![""](/images/blog/…) → alt="". */
+const DECORATIVE_ALT = '""';
+const ALT_MAX = 250; // about two sentences
+
+/** The alt text rules a build can check (docs/blog.md, "Alt text"); the rest are for the writer. */
+export function checkAlt(alt: string, where: string, issues: Issues) {
+  const first = /^\s*(gambar|foto|ilustrasi|image|picture|photo)\b/i.exec(alt);
+  if (first) issues.warn(`${where}: alt text starts with "${first[1]}"; screen readers already say it's an image, describe what it shows or means instead`);
+  if (alt.length > ALT_MAX) issues.warn(`${where}: alt text is ${alt.length} characters; keep it to 1-2 sentences (under ${ALT_MAX})`);
+  if (/\.(webp|jpe?g|png|gif|svg|avif)\b/i.test(alt)) issues.warn(`${where}: alt text looks like a file name ("${alt}")`);
+}
+
 /** `firstLine`: the body's first line in the file, after the frontmatter, so messages name the file's lines. */
 export async function renderBody(markdown: string, issues: Issues, firstLine = 1): Promise<RenderedBody> {
   const line = (node: { position?: { start: { line: number } } }) => `line ${(node.position?.start.line ?? 1) + firstLine - 1}`;
@@ -83,7 +95,10 @@ export async function renderBody(markdown: string, issues: Issues, firstLine = 1
           previousDepth = node.depth;
           break;
         case 'image':
-          if (!node.alt?.trim()) issues.fail(`${line(node)}: image ${node.url} has no alt text ("![description](${node.url})")`);
+          // ![""](…) marks a decorative image: alt="" on purpose, so screen readers skip it.
+          if (node.alt?.trim() === DECORATIVE_ALT) node.alt = '';
+          else if (!node.alt?.trim()) issues.fail(`${line(node)}: image ${node.url} has no alt text ("![description](${node.url})", or ![""](${node.url}) if it's only decoration)`);
+          else checkAlt(node.alt, `${line(node)}: image ${node.url}`, issues);
           if (!node.url.startsWith('/images/blog/')) issues.fail(`${line(node)}: image ${node.url} must be a file in public/images/blog/, written /images/blog/<file>`);
           images.push(node.url);
           break;
