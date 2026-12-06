@@ -5,6 +5,8 @@ date: 2026-12-01
 cluster: etika-tamu
 cover: /images/blog/cara-membalas-undangan/cara-membalas-undangan-pernikahan-hero.webp
 coverAlt: "Tamu mengisi konfirmasi kehadiran undangan pernikahan dari HP sambil bersantai di rumah."
+related:
+  - website-undangan-pernikahan-after-party
 draft: false
 summary:
   - "Isi form RSVP di link undangan, jangan cuma balas lewat chat."
@@ -263,3 +265,5 @@ Kalau ingin tetap menunjukkan dukungan, ada beberapa cara yang bisa kamu coba:
 Undangan digital memang tidak seformal undangan cetak. Tapi kalau yang mengundang adalah atasan atau senior, tetap jaga supaya balasanmu tidak terlalu santai, ya.
 
 Setelah menerima undangan, kirim balasanmu sebelum batas waktu, dengan template di atas sebagai patokan. Dan kalau suatu hari giliranmu yang menyebar undangan, kamu sudah tahu rasanya jadi tamu yang bingung. Itu bekal yang bagus untuk membuat [undangan digital](/) yang mudah dibalas oleh semua tamu.
+
+Kalau after-party-nya kalian urus sendiri, baca juga [tips memilih website undangan pernikahan untuk after-party](/blog/website-undangan-pernikahan-after-party).
