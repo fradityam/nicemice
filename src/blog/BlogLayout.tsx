@@ -14,9 +14,11 @@ import type { ArticleCard, PageHead, SiteAssets } from './types';
 // The page view, and whatsapp_click for every WhatsApp link (data-wa-button), as the app does
 // (src/analytics.ts): same event and parameters, the address without ?to=.
 // Then a "Salin" button on every quote in an article's body (the message templates; none on
-// the legal pages), which
-// copies its text. The buttons are added here, so without JavaScript (or a clipboard) there
-// are none. They send no Analytics event.
+// the legal pages), which copies its text. The buttons are added here, so without JavaScript
+// (or a clipboard) there are none. They send no Analytics event.
+// Opened at an anchor (/tentang-kami#ratu, a heading), the page jumps there before its fonts
+// and images have loaded, and what loads above can push the target down; so jump again once
+// they have, unless the visitor has scrolled, tapped or pressed a key by then.
 const PAGE_SCRIPT = `(function () {
   var quotes = document.querySelectorAll('.blog-body:not(.legal-body) blockquote');
   if (!quotes.length || !navigator.clipboard || !window.isSecureContext) return;
@@ -59,6 +61,18 @@ const PAGE_SCRIPT = `(function () {
     }
     quote.appendChild(button);
   });
+})();
+(function () {
+  var id = decodeURIComponent(location.hash.slice(1));
+  var target = id && document.getElementById(id);
+  if (!target) return;
+  var touched = false;
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (type) {
+    addEventListener(type, function () { touched = true; }, { once: true, passive: true });
+  });
+  function again() { if (!touched) target.scrollIntoView({ behavior: 'instant' }); }
+  if (document.fonts) document.fonts.ready.then(again);
+  addEventListener('load', again);
 })();
 (function () {
   if (!window.gtag) return;

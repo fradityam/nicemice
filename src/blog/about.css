@@ -241,9 +241,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* /tentang-kami#ratu lands below the sticky header on desktop (home.css .site-top). */
+/* /tentang-kami#ratu lands 1rem below the top of the screen, or on desktop below the sticky
+   header: home.css's scroll-padding-top (1024px and up) already leaves room for it. */
 .nm-about [id] {
-  scroll-margin-top: calc(var(--nm-sticky-height, 8.4rem) + 1rem);
+  scroll-margin-top: 1rem;
 }
 
 /* A card: the avatar beside the text, or, on phones (below 600px) or when the text would have
@@ -492,6 +493,14 @@
 
   html.js .nm-about [data-reveal].is-in {
     opacity: 1;
+    translate: 0 0;
+  }
+
+  /* The block a link points to (/tentang-kami#ratu) only fades in, already in its place: the
+     jump is measured the moment the link is followed, so a block still sliding up would end
+     under the sticky header. */
+  html.js .nm-about [data-reveal]:target {
+    transition: opacity 700ms ease;
     translate: 0 0;
   }
 
