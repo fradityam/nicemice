@@ -197,16 +197,11 @@
   margin-top: 0;
 }
 
-/* Anchor jumps (#heading, the legal pages' contents) land near the top of the screen, and on
-   desktop (home.css: 1024px and up) below the header, which sticks there. */
+/* Anchor jumps (#heading, the legal pages' contents) land 1rem below the top of the screen,
+   or on desktop below the sticky header: home.css's scroll-padding-top (1024px and up) already
+   leaves room for it, so only the breathing room goes here. */
 .nm-blog [id] {
   scroll-margin-top: 1rem;
-}
-
-@media (min-width: 1024px) {
-  .nm-blog [id] {
-    scroll-margin-top: calc(var(--nm-sticky-height, 8.4rem) + 1rem);
-  }
 }
 
 .nm-blog .blog-body ul,
