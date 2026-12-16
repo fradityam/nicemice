@@ -18,7 +18,9 @@ import type { ArticleCard, PageHead, SiteAssets } from './types';
 // (or a clipboard) there are none. They send no Analytics event.
 // Opened at an anchor (/tentang-kami#ratu, a heading), the page jumps there before its fonts
 // and images have loaded, and what loads above can push the target down; so jump again once
-// they have, unless the visitor has scrolled, tapped or pressed a key by then.
+// they have, unless the visitor has scrolled, tapped or pressed a key by then. Until then
+// scrolling isn't smooth (index.css): the browser's own jump would otherwise be an animation
+// that carries on to where the target was before, after the correction.
 const PAGE_SCRIPT = `(function () {
   var quotes = document.querySelectorAll('.blog-body:not(.legal-body) blockquote');
   if (!quotes.length || !navigator.clipboard || !window.isSecureContext) return;
@@ -66,13 +68,26 @@ const PAGE_SCRIPT = `(function () {
   var id = decodeURIComponent(location.hash.slice(1));
   var target = id && document.getElementById(id);
   if (!target) return;
+  var root = document.documentElement;
+  root.style.scrollBehavior = 'auto';
   var touched = false;
   ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (type) {
     addEventListener(type, function () { touched = true; }, { once: true, passive: true });
   });
-  function again() { if (!touched) target.scrollIntoView({ behavior: 'instant' }); }
-  if (document.fonts) document.fonts.ready.then(again);
-  addEventListener('load', again);
+  function again() { if (!touched) target.scrollIntoView(); }
+  var loaded = new Promise(function (done) {
+    if (document.readyState === 'complete') done();
+    else addEventListener('load', done);
+  });
+  var fontsReady = function () { return document.fonts ? document.fonts.ready : null; };
+  Promise.resolve(fontsReady()).then(again);
+  loaded.then(again);
+  // Fonts asked for by the stylesheet may only start loading late, so wait for them again
+  // after the page has loaded; then the last jump, and smooth scrolling back for the contents.
+  Promise.all([loaded, fontsReady()]).then(fontsReady).then(function () {
+    again();
+    requestAnimationFrame(function () { root.style.scrollBehavior = ''; });
+  });
 })();
 (function () {
   if (!window.gtag) return;
