@@ -197,9 +197,16 @@
   margin-top: 0;
 }
 
-/* Anchor jumps (#heading) land below the sticky header on desktop. */
+/* Anchor jumps (#heading, the legal pages' contents) land near the top of the screen, and on
+   desktop (home.css: 1024px and up) below the header, which sticks there. */
 .nm-blog [id] {
-  scroll-margin-top: calc(var(--nm-sticky-height, 8.4rem) + 1rem);
+  scroll-margin-top: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .nm-blog [id] {
+    scroll-margin-top: calc(var(--nm-sticky-height, 8.4rem) + 1rem);
+  }
 }
 
 .nm-blog .blog-body ul,
