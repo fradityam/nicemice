@@ -8,6 +8,8 @@ import { useLight } from './sceneLights';
 import { OPENING } from './lalalandOpening';
 import { MadeWithLoveFooter } from './MadeWithLoveFooter';
 import { Float, Reveal, RevealOffset, RevealProvider, useReveal, useScrollReveals } from './scrollReveal';
+import RsvpPrivacyNote from './RsvpPrivacyNote';
+import { greetingLanguage } from '../../invitations/language';
 import './lalaland.css';
 
 // Every layer below is laid out in the Figma "Content" frame's own coordinate space. The
@@ -747,10 +749,13 @@ function Rsvp({ inv, slug, onWish }: { inv: LaLaLandInvitation; slug?: string; o
           {sending ? 'MENGIRIM…' : 'KIRIM UCAPAN'}
         </span>
       </button>
-      {error && (
+      {/* The privacy line, or in its place a sending error. */}
+      {error ? (
         <p role="alert" className="-translate-x-1/2 absolute left-1/2 top-[3724px] w-[302px] font-['Raleway'] text-center text-[11px] leading-[14px] text-[#fade20]">
           {SEND_ERRORS[error]}
         </p>
+      ) : (
+        <RsvpPrivacyNote lang={greetingLanguage(inv.greeting)} className="-translate-x-1/2 absolute left-1/2 top-[3724px] w-[302px] font-['Raleway'] text-center text-[11px] leading-[14px] text-[#f1e9dd]/80" />
       )}
     </form>
   );

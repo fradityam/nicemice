@@ -9,6 +9,8 @@ import { OPENING } from './crazyloveOpening';
 import { Handwritten } from './handwriting';
 import { useLight } from './sceneLights';
 import { Float, Reveal, RevealOffset, RevealProvider, useInView, useScrollReveals, type RevealFeel } from './scrollReveal';
+import RsvpPrivacyNote from './RsvpPrivacyNote';
+import { greetingLanguage } from '../../invitations/language';
 import './crazylove.css';
 
 // Every layer is placed at its position in the Figma "Content" frame (375 × 6051), in
@@ -877,10 +879,13 @@ function Rsvp({ inv, slug, onWish }: { inv: CrazyLoveInvitation; slug?: string; 
           {sending ? 'MENGIRIM…' : 'KIRIM UCAPAN'}
         </span>
       </button>
-      {error && (
+      {/* The privacy line, or in its place a sending error. */}
+      {error ? (
         <p role="alert" className={`${slab} -translate-x-1/2 absolute left-1/2 top-[4948px] w-[302px] text-center font-semibold text-[13px] leading-[16px] text-[#a1251b]`}>
           {SEND_ERRORS[error]}
         </p>
+      ) : (
+        <RsvpPrivacyNote lang={greetingLanguage(inv.greeting)} className={`${slab} -translate-x-1/2 absolute left-1/2 top-[4946px] w-[302px] text-center font-semibold text-[12px] leading-[14px]`} style={{ color: BROWN }} />
       )}
     </form>
   );

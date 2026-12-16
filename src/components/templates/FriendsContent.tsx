@@ -9,6 +9,8 @@ import { OPENING } from './friendsOpening';
 import { Handwritten } from './handwriting';
 import { useLight } from './sceneLights';
 import { Float, Reveal, RevealOffset, RevealProvider, useInView, useScrollReveals } from './scrollReveal';
+import RsvpPrivacyNote from './RsvpPrivacyNote';
+import { greetingLanguage } from '../../invitations/language';
 
 // Every layer is placed at its position in the Figma "Content" frame (375 × 5768), in
 // Figma's layer order, and the whole frame is scaled to the column width.
@@ -344,10 +346,13 @@ function Rsvp({ inv, slug, onWish }: { inv: FriendsInvitation; slug?: string; on
           {sending ? 'SENDING…' : 'SUBMIT RSVP'}
         </span>
       </button>
-      {error && (
+      {/* The privacy line, or in its place a sending error. */}
+      {error ? (
         <p role="alert" className="ff-f72 -translate-x-1/2 absolute left-1/2 top-[4241px] w-[302px] text-center text-[11px] leading-[14px] tracking-[-0.017em] text-[#d64f16]">
           {SEND_ERRORS[error]}
         </p>
+      ) : (
+        <RsvpPrivacyNote lang={greetingLanguage(inv.greeting)} className="ff-f72 -translate-x-1/2 absolute left-1/2 z-[1] top-[4242px] w-[302px] text-center text-[11px] leading-[14px] tracking-[-0.017em] text-[#6f5f7b]" />
       )}
     </form>
   );

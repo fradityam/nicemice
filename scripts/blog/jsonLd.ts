@@ -148,3 +148,25 @@ export function aboutJsonLd(page: { url: string; title: string; description: str
     ]),
   ]);
 }
+
+/** A legal page (/syarat-ketentuan, /kebijakan-privasi): WebPage published by the Organization, and the breadcrumb. */
+export function legalJsonLd(page: { url: string; title: string; description: string; updated: string; effective?: string }) {
+  return serialize([
+    {
+      '@type': 'WebPage',
+      '@id': `${page.url}#webpage`,
+      url: page.url,
+      name: page.title,
+      description: page.description,
+      inLanguage: 'id-ID',
+      ...(page.effective ? { datePublished: dateTime(page.effective) } : {}),
+      dateModified: dateTime(page.updated),
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+      publisher: { '@id': ORGANIZATION_ID },
+    },
+    breadcrumb([
+      { name: 'Beranda', url: `${SITE_URL}/` },
+      { name: page.title, url: page.url },
+    ]),
+  ]);
+}

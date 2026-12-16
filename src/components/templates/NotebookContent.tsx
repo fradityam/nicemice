@@ -8,6 +8,8 @@ import { OPENING } from './notebookOpening';
 import { PhotoLightbox, type LightboxPhoto, type LightboxTheme } from './PhotoLightbox';
 import { Handwritten } from './handwriting';
 import { Float, Reveal, RevealOffset, RevealProvider, useScrollReveals, type RevealFeel, type RevealKind } from './scrollReveal';
+import RsvpPrivacyNote from './RsvpPrivacyNote';
+import { greetingLanguage } from '../../invitations/language';
 import './notebook.css';
 
 // Every layer is placed at its position in the Figma "Content" frame, in Figma's layer order,
@@ -743,10 +745,13 @@ function Rsvp({ inv, slug, onWish }: { inv: NotebookInvitation; slug?: string; o
           {sending ? 'MENGIRIM…' : 'KIRIM UCAPAN'}
         </span>
       </button>
-      {error && (
+      {/* The privacy line, or in its place a sending error. */}
+      {error ? (
         <p role="alert" className="-translate-x-1/2 absolute left-1/2 top-[2868px] w-[302px] font-['Raleway'] text-center text-[11px] leading-[14px] text-[#a1251b]">
           {SEND_ERRORS[error]}
         </p>
+      ) : (
+        <RsvpPrivacyNote lang={greetingLanguage(inv.greeting)} className="-translate-x-1/2 absolute left-1/2 top-[2868px] w-[302px] font-['Raleway'] text-center font-medium text-[11px] leading-[14px] text-[#324532]/75" />
       )}
     </form>
   );

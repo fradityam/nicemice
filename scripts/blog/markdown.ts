@@ -14,8 +14,9 @@ import { visit } from 'unist-util-visit';
 import { ORDER_MESSAGE, whatsappLink } from '../../src/config';
 import { PAGES, SITE_URL } from '../../src/content/seo';
 
-// An article's Markdown body → HTML, checking it on the way (docs/blog.md lists the rules).
-// Plain Markdown plus GitHub's tables and task lists, and two directives:
+// An article's (or a legal page's) Markdown body → HTML, checking it on the way (docs/blog.md
+// lists the rules). Plain Markdown plus GitHub's tables and task lists, and directives; an
+// article may use these two:
 //
 //   :::whatsapp{message="Halo Nice Mice, …" label="Tanya lewat WhatsApp"}
 //   Text of the box.
@@ -24,6 +25,13 @@ import { PAGES, SITE_URL } from '../../src/content/seo';
 //
 //   ::demo{theme="friends"}
 //   A card linking to the theme's demo, /template/friends (a page in src/content/seo.ts).
+//
+// and a legal page (content/pages/<slug>.md) this one:
+//
+//   :::singkatnya
+//   A paragraph or a list.
+//   :::
+//   The section's summary in a box, labelled "Singkatnya".
 //
 // Headings get ids, images their size (read from the file), lazy loading; outbound links
 // rel="noopener". Raw HTML isn't rendered.
@@ -40,7 +48,23 @@ export interface RenderedBody {
   internalLinks: string[];
   /** Image paths, '/images/blog/…'. */
   images: string[];
+  /** The H2s that start with a number ("1. Persetujuan"), with their ids: a legal page's table of contents. */
+  numberedHeadings: { id: string; text: string }[];
 }
+
+export type Directive = 'whatsapp' | 'demo' | 'singkatnya';
+
+export interface RenderOptions {
+  /** The directives this kind of page may use; any other stops the build. */
+  directives: readonly Directive[];
+  /** Wrap each table in a box that scrolls sideways (and can be scrolled with the keyboard). */
+  scrollTables?: boolean;
+}
+
+export const ARTICLE_OPTIONS: RenderOptions = { directives: ['whatsapp', 'demo'] };
+export const LEGAL_OPTIONS: RenderOptions = { directives: ['singkatnya'], scrollTables: true };
+
+const directiveName = (name: string) => (name === 'demo' ? `::${name}` : `:::${name}`);
 
 export const PUBLIC_DIR = path.resolve('public');
 
@@ -63,6 +87,10 @@ export function internalPath(href: string): string | undefined {
   return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 }
 
+/** An element's text, as shown. */
+const textOf = (node: HastRoot | Element): string =>
+  node.children.map((child) => (child.type === 'text' ? child.value : child.type === 'element' ? textOf(child) : '')).join('');
+
 const DEMO_TITLE_SUFFIX = / \| Nice Mice$/;
 
 /** The alt text that marks a body image as decorative: ![""](/images/blog/…) → alt="". */
@@ -78,11 +106,14 @@ export function checkAlt(alt: string, where: string, issues: Issues) {
 }
 
 /** `firstLine`: the body's first line in the file, after the frontmatter, so messages name the file's lines. */
-export async function renderBody(markdown: string, issues: Issues, firstLine = 1): Promise<RenderedBody> {
+export async function renderBody(markdown: string, issues: Issues, firstLine = 1, options: RenderOptions = ARTICLE_OPTIONS): Promise<RenderedBody> {
   const line = (node: { position?: { start: { line: number } } }) => `line ${(node.position?.start.line ?? 1) + firstLine - 1}`;
   const internalLinks: string[] = [];
   const images: string[] = [];
+  const numberedHeadings: RenderedBody['numberedHeadings'] = [];
   let words = 0;
+  const allowed = (name: string) => (options.directives as readonly string[]).includes(name);
+  const known = options.directives.map(directiveName).join(' and ');
 
   // Markdown checks, and the directives turned into the elements they stand for.
   const checkAndExpand = () => (tree: MdastRoot) => {
@@ -122,8 +153,18 @@ export async function renderBody(markdown: string, issues: Issues, firstLine = 1
           break;
         }
         case 'containerDirective':
-          if (node.name !== 'whatsapp') {
-            issues.fail(`${line(node)}: unknown directive ":::${node.name}" (there are :::whatsapp and ::demo)`);
+          if (node.name === 'singkatnya' && allowed('singkatnya')) {
+            // A box with its label first, so it reads "Singkatnya: …" to screen readers too.
+            node.data = { hName: 'div', hProperties: { className: ['legal-summary'] } };
+            node.children.unshift({
+              type: 'paragraph',
+              data: { hProperties: { className: ['legal-summary-label'] } },
+              children: [{ type: 'text', value: 'Singkatnya' }],
+            });
+            break;
+          }
+          if (node.name !== 'whatsapp' || !allowed('whatsapp')) {
+            issues.fail(`${line(node)}: unknown directive ":::${node.name}" (this page can use ${known})`);
             break;
           }
           {
@@ -152,8 +193,8 @@ export async function renderBody(markdown: string, issues: Issues, firstLine = 1
           }
           break;
         case 'leafDirective': {
-          if (node.name !== 'demo') {
-            issues.fail(`${line(node)}: unknown directive "::${node.name}" (there are :::whatsapp and ::demo)`);
+          if (node.name !== 'demo' || !allowed('demo')) {
+            issues.fail(`${line(node)}: unknown directive "::${node.name}" (this page can use ${known})`);
             break;
           }
           const theme = node.attributes?.theme ?? '';
@@ -180,8 +221,24 @@ export async function renderBody(markdown: string, issues: Issues, firstLine = 1
   // rel="noopener" on links leaving the site.
   const finishElements = () => async (tree: HastRoot) => {
     const imgs: Element[] = [];
-    visit(tree, 'element', (el) => {
+    visit(tree, 'element', (el, index, parent) => {
       if (el.tagName === 'img') imgs.push(el);
+      if (el.tagName === 'h2' && typeof el.properties.id === 'string') {
+        const text = textOf(el).trim();
+        if (/^\d+\.\s/.test(text)) numberedHeadings.push({ id: el.properties.id, text });
+      }
+      if (el.tagName === 'table' && options.scrollTables && parent && index !== undefined) {
+        // Named by its column headings, since a focusable region needs a name.
+        const columns: string[] = [];
+        visit(el, 'element', (cell) => void (cell.tagName === 'th' && columns.push(textOf(cell).trim())));
+        parent.children[index] = {
+          type: 'element',
+          tagName: 'div',
+          properties: { className: ['legal-table'], role: 'region', tabIndex: 0, ariaLabel: `Tabel: ${columns.join(', ')}` },
+          children: [el],
+        };
+        return 'skip';
+      }
       if (el.tagName === 'a' && typeof el.properties.href === 'string' && /^https?:/.test(el.properties.href) && !internalPath(el.properties.href)) {
         el.properties.rel ??= ['noopener'];
       }
@@ -207,5 +264,5 @@ export async function renderBody(markdown: string, issues: Issues, firstLine = 1
       .process(markdown),
   );
 
-  return { html, words, internalLinks, images };
+  return { html, words, internalLinks, images, numberedHeadings };
 }

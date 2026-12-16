@@ -53,7 +53,7 @@ export const PAGES: Record<string, PageSeo> = {
  * dist/<path>.html, with its own title, description and canonical, from content/pages/). The
  * Worker serves them as they are; the build lists them in sitemap.xml.
  */
-export const STATIC_PAGES = new Set(['/tentang-kami']);
+export const STATIC_PAGES = new Set(['/tentang-kami', '/syarat-ketentuan', '/kebijakan-privasi']);
 
 /**
  * Pages the app has (src/main.tsx) that stay out of search: templates hidden from the

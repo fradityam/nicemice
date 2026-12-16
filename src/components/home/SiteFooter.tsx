@@ -12,6 +12,8 @@ export default function SiteFooter({ home = '' }: { home?: string }) {
       <div className="footer-links">
         <a href="/blog">Blog</a>
         <a href="/tentang-kami">Tentang Kami</a>
+        <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+        <a href="/kebijakan-privasi">Kebijakan Privasi</a>
         {CONTACT_INSTAGRAM && (
           <a href={CONTACT_INSTAGRAM} target="_blank" rel="noopener noreferrer">
             Instagram

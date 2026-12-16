@@ -1137,6 +1137,23 @@ body:has(.nm-home) {
   text-transform: none;
 }
 
+.nm-home .price-consent {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  margin-top: 1rem;
+  opacity: 0.85;
+}
+
+.nm-home .price-consent a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nm-home .price-consent a:hover {
+  color: var(--red);
+}
+
 .nm-home .price-options {
   display: grid;
   gap: 1.2rem;

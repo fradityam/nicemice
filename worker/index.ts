@@ -17,7 +17,7 @@ import type { OgData } from './ogData';
 //   - any other address: a 404 status and noindex, and the app shows its "not found" page.
 // Each also gets only the fonts that page uses (src/content/fonts.ts).
 // Old addresses in REDIRECTS get a 301 to the right page. The blog's published pages and
-// STATIC_PAGES (/tentang-kami) are finished HTML files with their own tags
+// STATIC_PAGES (/tentang-kami, /syarat-ketentuan, /kebijakan-privasi) are finished HTML files with their own tags
 // (scripts/blog/build.ts), served as they are.
 
 interface Env {
@@ -100,7 +100,7 @@ export default {
 
 /**
  * A page built as finished HTML (scripts/blog/build.ts: dist/blog.html, dist/blog/<slug>.html,
- * dist/tentang-kami.html) exactly as it is: it has its own tags. '/blog/<slug>/' gets a 301 to
+ * dist/tentang-kami.html, the legal pages) exactly as it is: it has its own tags. '/blog/<slug>/' gets a 301 to
  * '/blog/<slug>' (Cloudflare's own redirect for it would be a 307); '/blog/<slug>.html' never
  * reaches the Worker and gets Cloudflare's 307. Undefined when there's no such page: an unknown
  * article gets the usual 404, and /blog, before anything is published, the app's "Segera

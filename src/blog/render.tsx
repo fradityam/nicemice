@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CheckIcon } from '../components/home/icons';
 import BlogLayout, { ArticleCardView, ArticleGrid, Breadcrumb, DateText, RelatedList, WhatsAppCta } from './BlogLayout';
 import AboutPage from './AboutPage';
-import type { AboutPageData, ArticlePageData, Author, IndexPageData } from './types';
+import LegalPage from './LegalPage';
+import type { AboutPageData, ArticlePageData, Author, IndexPageData, LegalPageData } from './types';
 
-// The blog's pages, and /tentang-kami, as finished HTML. Built by Vite as a server bundle
+// The blog's pages, /tentang-kami and the legal pages, as finished HTML. Built by Vite as a server bundle
 // (`vite build --ssr`, see package.json), so the header and footer get the same /assets/ image
 // URLs as the app, and called by scripts/blog/build.ts, which writes the files into dist/.
 
@@ -138,4 +139,8 @@ export function renderIndex(data: IndexPageData): string {
 
 export function renderAbout(data: AboutPageData): string {
   return page(<AboutPage {...data} />);
+}
+
+export function renderLegal(data: LegalPageData): string {
+  return page(<LegalPage {...data} />);
 }

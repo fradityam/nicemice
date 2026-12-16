@@ -49,6 +49,9 @@ export default function Pricing() {
             Pilih tema
             <ArrowIcon />
           </a>
+          <p className="price-consent">
+            Dengan memesan, kalian setuju dengan <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a> kami.
+          </p>
         </article>
 
         <div className="price-options">

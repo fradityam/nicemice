@@ -99,3 +99,18 @@ export interface AboutPageData {
   testimonials: { heading: string; items: { quote: string; couple: string; city: string }[] };
   closing: { heading: string; text: string; primaryCta: { label: string; href: string }; whatsappLabel: string };
 }
+
+/** A legal page (content/pages/<slug>.md): /syarat-ketentuan, /kebijakan-privasi. */
+export interface LegalPageData {
+  head: PageHead;
+  assets: SiteAssets;
+  title: string;
+  /** 'YYYY-MM-DD': "Terakhir diperbarui …". */
+  updated: string;
+  /** 'YYYY-MM-DD': "Berlaku sejak …", when given. */
+  effective?: string;
+  /** The numbered H2s, for the table of contents. */
+  toc: { id: string; text: string }[];
+  /** The Markdown, as HTML (scripts/blog/markdown.ts). */
+  bodyHtml: string;
+}

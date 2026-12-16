@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// What an article's frontmatter (content/blog/<slug>.md), content/authors.json,
+// What an article's frontmatter (content/blog/<slug>.md), a legal page's (content/pages/<slug>.md), content/authors.json,
 // content/blog.json and content/pages/tentang-kami.yaml may contain. Checked by the build (scripts/blog/build.ts); anything else,
 // a missing field or a misspelt one, stops it. docs/blog.md describes the fields.
 
@@ -116,6 +116,18 @@ export const aboutPageSchema = z.strictObject({
 });
 
 export type AboutPageContent = z.infer<typeof aboutPageSchema>;
+
+/** A legal page's frontmatter (content/pages/<slug>.md: /syarat-ketentuan, /kebijakan-privasi). */
+export const legalPageSchema = z.strictObject({
+  title: text,
+  description: text,
+  /** Shown as "Terakhir diperbarui …"; also dateModified and the sitemap's lastmod. */
+  updated: date,
+  /** Optional; shown as "Berlaku sejak …". */
+  effective: date.optional(),
+});
+
+export type LegalFrontmatter = z.infer<typeof legalPageSchema>;
 
 /** "authors.0.url: must be …", "coverAlt: is required" */
 export const describeZodError = (error: z.ZodError) =>

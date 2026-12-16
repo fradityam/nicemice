@@ -14,6 +14,7 @@ need to run JavaScript. The build also adds each article to `sitemap.xml`.
 | `/blog/<unknown>` | the site's usual 404 |
 | `/tentang-kami` | the About page (`dist/tentang-kami.html`, from `content/pages/tentang-kami.yaml`; see below) |
 | `/tentang-kami/` | 301 to `/tentang-kami` |
+| `/syarat-ketentuan`, `/kebijakan-privasi` | the legal pages (`dist/<slug>.html`, from `content/pages/<slug>.md`; see below); with a trailing slash, 301 to the address without it |
 
 The index shows one article large on top: the newest pillar article, or else the newest
 article. The rest follow in a grid (3 columns on desktop, 2 on tablets, 1 on phones), newest
@@ -26,7 +27,7 @@ While nothing is published, there's no `dist/blog.html`. `/blog` (and `/blog/`) 
 app's "Segera Hadir" page, marked noindex, exactly as before.
 
 The footer (`src/components/home/SiteFooter.tsx`, on the app and on the static pages) links to
-`/blog` ("Blog", beside "Tentang Kami").
+`/blog` ("Blog"), "Tentang Kami", "Syarat & Ketentuan" and "Kebijakan Privasi".
 
 ## Adding an article
 
@@ -208,6 +209,54 @@ Blocks fade up as they scroll into view, and the timeline's line fills as the pa
 That's only with JavaScript and when the visitor hasn't asked for reduced motion; otherwise
 everything is simply there. Styles: `src/blog/about.css`; the page: `src/blog/AboutPage.tsx`.
 
+## The legal pages: `content/pages/<slug>.md`
+
+`/syarat-ketentuan` and `/kebijakan-privasi` are Markdown files, built like an article (the
+site's header and footer, their own title, description, canonical and link-preview tags, no
+app JavaScript) and listed in `sitemap.xml` with `updated` as their lastmod. Each
+`content/pages/<slug>.md` becomes `/<slug>`, which must be in `STATIC_PAGES`
+(`src/content/seo.ts`), or the build stops; a new legal page needs only its file and that line.
+
+```yaml
+---
+title: "Kebijakan Privasi"   # required; the H1. <title> is "<title> | Nice Mice"
+description: "…"             # required; 140–160 characters
+updated: 2026-12-17          # required; shown as "Terakhir diperbarui …"
+effective: 2026-12-17        # optional; shown as "Berlaku sejak …"
+---
+```
+
+The page shows a breadcrumb (Beranda › title), the H1 and its dates, then the text. Every `##`
+that starts with a number (`## 3. Paket dan harga`) is listed in the contents: a rail beside
+the text that stays in view on desktop (the section being read is marked), and a "Daftar isi"
+list that opens at the top on phones and tablets. Body text is 18px. Tables scroll sideways
+inside their box on narrow screens. Quotes get no "Salin" button here.
+
+One directive, only on these pages:
+
+```markdown
+:::singkatnya
+A paragraph, or a list.
+:::
+```
+
+It's the section's summary, in a box with a border and a "Singkatnya" label.
+
+The structured data is WebPage (published by the homepage's Organization, by its `@id`;
+`dateModified` from `updated`, `datePublished` from `effective`) and BreadcrumbList
+(Beranda › title). Styles: `src/blog/legal.css` (after `blog.css`); the page:
+`src/blog/LegalPage.tsx`.
+
+Elsewhere on the site:
+- the homepage's Harga section says "Dengan memesan, kalian setuju dengan Syarat & Ketentuan
+  kami." under the package (`src/components/home/Pricing.tsx`);
+- every invitation's RSVP form has a line under its button, linking to
+  `https://nicemice.id/kebijakan-privasi` in a new tab
+  (`src/components/templates/RsvpPrivacyNote.tsx`), in the couple's language: English when their
+  greeting is "Dear" ("By submitting, your details are handled under the Nice Mice Privacy
+  Policy."), Indonesian otherwise. Each template sets its font, color and place.
+  While a sending error is shown, it takes the line's place.
+
 ## Original images: `content/images-src/` → `public/images/`
 
 `public/` is deployed, so it only holds the images the pages use: WebP, at most 1600px wide,
@@ -251,6 +300,8 @@ node -e "require('sharp')('content/images-src/about/fadil-ratu.jpg').rotate().ex
 | ERROR | Unknown `:::`/`::` directive, or `::demo` with a theme that has no demo |
 | ERROR | A published article's `cluster` has no label in `content/blog.json` `clusterLabel` (a warning while all its articles are drafts) |
 | ERROR | A published article's author has a site-path `url` that isn't a page (`PAGES` or `STATIC_PAGES` in `src/content/seo.ts`, `/blog`, or a published article; the `#…` part is ignored), or that points to `/tentang-kami#<slug>` with no such person in its `team`. While all their articles are drafts, this is only a warning |
+| ERROR | A legal page's frontmatter is missing a field or has an unknown one; its address isn't in `STATIC_PAGES`, or `STATIC_PAGES` has an address with no `content/pages/<slug>.md`; a directive other than `:::singkatnya` (which articles can't use) |
+| warn | A legal page's title or description length (as for articles), a link to a path that isn't a page, or no numbered `##` sections (no contents) |
 | ERROR | `content/pages/tentang-kami.yaml`: a missing, empty or unknown field, an image that isn't in `public/images/about/`, a person listed twice, or a testimonial couple not in `TESTIMONIALS` |
 | warn | Heading levels skip (`##` → `####`) |
 | warn | `"<title> \| Nice Mice"` over 60 characters; description outside 140–160 characters |
@@ -267,14 +318,14 @@ other articles (counted in the body only), plus the orphan articles that no othe
 
 `npm run build` runs three steps:
 
-1. `vite build` builds the app. It also builds `src/blog/blog.css` and `src/blog/about.css`
-   as their own files, which the app never loads.
+1. `vite build` builds the app. It also builds `src/blog/blog.css`, `src/blog/about.css` and
+   `src/blog/legal.css` as their own files, which the app never loads.
 2. `vite build --ssr src/blog/render.tsx --outDir build/blog-ssr` builds the page components
    (`src/blog/`). They reuse the homepage's `SiteHeader` and `SiteFooter`, so the logo URLs
    match the app's.
 3. `tsx scripts/blog/build.ts` reads and checks the content (`scripts/blog/schema.ts`,
    `markdown.ts`), renders the pages with `renderToStaticMarkup`, and writes `dist/blog/`,
-   `dist/blog.html`, `dist/tentang-kami.html` and `dist/sitemap.xml`.
+   `dist/blog.html`, `dist/tentang-kami.html`, the legal pages and `dist/sitemap.xml`.
 
 Blog pages aren't hydrated: they load the app's main stylesheet (Tailwind and `home.css`, for
 the header and footer), `blog.css`, the Google Analytics snippet from `index.html`, and a small

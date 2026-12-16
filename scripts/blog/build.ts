@@ -6,14 +6,15 @@ import { parse as parseYaml } from 'yaml';
 import { TESTIMONIALS } from '../../src/content/homeInfo';
 import { canonicalUrl, PAGES, SITE_URL, STATIC_PAGES } from '../../src/content/seo';
 import type { AboutPageData, ArticleCard, Author, Image, SiteAssets } from '../../src/blog/types';
-import { aboutJsonLd, articleJsonLd, blogIndexJsonLd } from './jsonLd';
-import { checkAlt, imageSize, internalPath, PUBLIC_DIR, renderBody, type Issues, type RenderedBody } from './markdown';
-import { aboutPageSchema, authorsSchema, blogIndexSchema, describeZodError, frontmatterSchema, SLUG, type Frontmatter } from './schema';
+import { aboutJsonLd, articleJsonLd, blogIndexJsonLd, legalJsonLd } from './jsonLd';
+import { checkAlt, imageSize, internalPath, LEGAL_OPTIONS, PUBLIC_DIR, renderBody, type Issues, type RenderedBody } from './markdown';
+import { aboutPageSchema, authorsSchema, blogIndexSchema, describeZodError, frontmatterSchema, legalPageSchema, SLUG, type Frontmatter, type LegalFrontmatter } from './schema';
 
 // The blog, built after the app (`npm run build`, see package.json): every article in
 // content/blog/<slug>.md becomes dist/blog/<slug>.html, a finished page with its own tags and
 // structured data, and the list of them dist/blog.html; content/pages/tentang-kami.yaml
-// becomes dist/tentang-kami.html (STATIC_PAGES); then sitemap.xml. Drafts are checked but
+// becomes dist/tentang-kami.html, and each content/pages/<slug>.md (the legal pages)
+// dist/<slug>.html (all in STATIC_PAGES); then sitemap.xml. Drafts are checked but
 // never written. With nothing published there's no dist/blog.html, and /blog stays the app's
 // "Segera Hadir" page (worker/index.ts).
 //
@@ -25,6 +26,7 @@ const BLOG_DIR = path.resolve('content/blog');
 const IMAGE_DIRS = ['images/blog', 'images/about'];
 const ABOUT_FILE = path.resolve('content/pages/tentang-kami.yaml');
 const ABOUT_PATH = '/tentang-kami';
+const PAGES_DIR = path.resolve('content/pages');
 const SSR_ENTRY = path.resolve('build/blog-ssr/render.js');
 
 const TITLE_SUFFIX = ' | Nice Mice';
@@ -141,6 +143,48 @@ if (about) {
   };
 }
 
+// --- Legal pages: content/pages/<slug>.md → /<slug> -----------------------------------------
+
+interface LegalPage {
+  slug: string;
+  fm: LegalFrontmatter;
+  body: RenderedBody;
+  issues: Issues;
+}
+
+const legalPages: LegalPage[] = [];
+for (const name of fs.readdirSync(PAGES_DIR).filter((f) => f.endsWith('.md')).sort()) {
+  const file = path.join(PAGES_DIR, name);
+  const issues = issuesFor(relative(file));
+  const slug = name.slice(0, -'.md'.length);
+  if (!SLUG.test(slug)) issues.fail(`the file name is the address (/${slug}) and must be lowercase letters, digits and single hyphens`);
+  // The Worker serves only the finished pages it knows (src/content/seo.ts STATIC_PAGES).
+  if (!STATIC_PAGES.has(`/${slug}`)) issues.fail(`/${slug} isn't in STATIC_PAGES (src/content/seo.ts), so the Worker wouldn't serve it`);
+  const source = fs.readFileSync(file, 'utf8');
+  let parsed: matter.GrayMatterFile<string>;
+  try {
+    parsed = matter(source);
+  } catch (e) {
+    issues.fail(`frontmatter isn't valid YAML: ${(e as Error).message}`);
+    continue;
+  }
+  const firstLine = source.split('\n').length - parsed.content.split('\n').length + 1;
+  const result = legalPageSchema.safeParse(parsed.data);
+  if (!result.success) describeZodError(result.error).forEach((m) => issues.fail(m));
+  const body = await renderBody(parsed.content, issues, firstLine, LEGAL_OPTIONS);
+  if (!result.success) continue;
+  checkLengths(issues, result.data.title, result.data.description);
+  if (!body.numberedHeadings.length) issues.warn('no numbered sections ("## 1. …"), so no table of contents');
+  legalPages.push({ slug, fm: result.data, body, issues });
+}
+
+// Every STATIC_PAGES entry needs its source, or the address would be the 404 page.
+for (const p of STATIC_PAGES) {
+  if (p !== ABOUT_PATH && !fs.existsSync(path.join(PAGES_DIR, `${p.slice(1)}.md`))) {
+    issuesFor('src/content/seo.ts').fail(`STATIC_PAGES has ${p}, but there's no content/pages${p}.md`);
+  }
+}
+
 // --- Articles: frontmatter, then the Markdown ------------------------------------------------
 
 const articles: Article[] = [];
@@ -219,6 +263,12 @@ if (aboutPage) {
   if (!routes.has(pagePath(href))) aboutIssues.warn(`closing.primaryCta links to ${href}, which isn't one of the site's pages`);
 }
 
+for (const page of legalPages) {
+  for (const link of new Set(page.body.internalLinks)) {
+    if (!routes.has(link)) page.issues.warn(`links to ${link}, which isn't one of the site's pages`);
+  }
+}
+
 for (const article of articles) {
   for (const link of new Set(article.body.internalLinks)) {
     const slug = link.match(/^\/blog\/([^/]+)$/)?.[1];
@@ -293,8 +343,8 @@ const indexHtml = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
 const appCss = [...indexHtml.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)]
   .map((m) => m[0].match(/href="(\/assets\/[^"]+\.css)"/)?.[1])
   .filter((href): href is string => !!href);
-// …and the page's own (vite.config.ts): blog-<hash>.css, about-<hash>.css.
-const ownCss = (name: 'blog' | 'about') =>
+// …and the page's own (vite.config.ts): blog-<hash>.css, about-<hash>.css, legal-<hash>.css.
+const ownCss = (name: 'blog' | 'about' | 'legal') =>
   fs
     .readdirSync(path.join(DIST, 'assets'))
     .filter((f) => f.startsWith(`${name}-`) && /^[a-z]+-[\w-]+\.css$/.test(f))
@@ -302,12 +352,14 @@ const ownCss = (name: 'blog' | 'about') =>
 const analytics = indexHtml.match(/<script>\s*(window\.dataLayer[\s\S]*?)<\/script>/)?.[1] ?? '';
 const assets: SiteAssets = { css: [...appCss, ...ownCss('blog')], analytics };
 const aboutAssets: SiteAssets = { css: [...appCss, ...ownCss('about')], analytics };
-for (const [name, { css }] of [['blog', assets], ['about', aboutAssets]] as const) {
-  if (css.length !== 2) throw new Error(`Blog: expected the app's stylesheet and ${name}.css in dist/, found ${JSON.stringify(css)}`);
+// The legal pages use the blog's styles (breadcrumb, title, body text), then their own.
+const legalAssets: SiteAssets = { css: [...appCss, ...ownCss('blog'), ...ownCss('legal')], analytics };
+for (const [name, { css }, count] of [['blog', assets, 2], ['about', aboutAssets, 2], ['blog and legal', legalAssets, 3]] as const) {
+  if (css.length !== count) throw new Error(`Blog: expected the app's stylesheet and ${name}.css in dist/, found ${JSON.stringify(css)}`);
 }
 if (!analytics) throw new Error("Blog: Google Analytics' script not found in dist/index.html");
 
-const { renderAbout, renderArticle, renderIndex } = (await import(pathToFileURL(SSR_ENTRY).href)) as typeof import('../../src/blog/render');
+const { renderAbout, renderArticle, renderIndex, renderLegal } = (await import(pathToFileURL(SSR_ENTRY).href)) as typeof import('../../src/blog/render');
 
 if (about && aboutPage && aboutOgImage) {
   const url = canonicalUrl(ABOUT_PATH);
@@ -325,6 +377,29 @@ if (about && aboutPage && aboutOgImage) {
       },
       assets: aboutAssets,
       ...aboutPage,
+    }),
+  );
+}
+
+for (const { slug, fm, body } of legalPages) {
+  const url = canonicalUrl(`/${slug}`);
+  fs.writeFileSync(
+    path.join(DIST, `${slug}.html`),
+    renderLegal({
+      head: {
+        title: fm.title + TITLE_SUFFIX,
+        description: fm.description,
+        canonical: url,
+        ogType: 'website',
+        image: { src: '/og-default.jpg', alt: 'Nice Mice', width: 1200, height: 630 },
+        jsonLd: legalJsonLd({ url, title: fm.title, description: fm.description, updated: fm.updated, effective: fm.effective }),
+      },
+      assets: legalAssets,
+      title: fm.title,
+      updated: fm.updated,
+      effective: fm.effective,
+      toc: body.numberedHeadings,
+      bodyHtml: body.html,
     }),
   );
 }
@@ -395,13 +470,13 @@ if (published.length && indexResult.success) {
 }
 
 // --- sitemap.xml: the pages in src/content/seo.ts (PAGES, STATIC_PAGES), then the blog -------
-// <lastmod> only for the blog, from the articles' own dates: the build date isn't when a page
+// <lastmod> only for the blog and the legal pages, from their own dates: the build date isn't when a page
 // changed, and Google ignores a lastmod it can't trust.
 
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const lastmod = (a: Article) => a.fm.updated ?? a.fm.date;
 const sitemapUrls: { loc: string; lastmod?: string }[] = [
-  ...[...Object.keys(PAGES), ...STATIC_PAGES].map((p) => ({ loc: canonicalUrl(p) })),
+  ...[...Object.keys(PAGES), ...STATIC_PAGES].map((p) => ({ loc: canonicalUrl(p), lastmod: legalPages.find((l) => `/${l.slug}` === p)?.fm.updated })),
   ...(published.length ? [{ loc: canonicalUrl('/blog'), lastmod: published.map(lastmod).sort().at(-1) }] : []),
   ...published.map((a) => ({ loc: canonicalUrl(`/blog/${a.slug}`), lastmod: lastmod(a) })),
 ];
@@ -418,6 +493,7 @@ const linksOut = new Map(articles.map((a) => [a.slug, new Set(a.body.internalLin
 const linksIn = (slug: string) => articles.filter((a) => linksOut.get(a.slug)!.has(slug)).map((a) => a.slug);
 
 console.log(`\n${ABOUT_PATH}: written to dist/tentang-kami.html.`);
+for (const { slug, body } of legalPages) console.log(`/${slug}: written to dist/${slug}.html (${body.numberedHeadings.length} sections in its contents).`);
 console.log(`Blog: ${published.length} published, ${articles.length - published.length} draft(s)${published.length ? `, written to dist/blog/` : '; /blog stays "Segera Hadir"'}. sitemap.xml: ${sitemapUrls.length} pages.`);
 if (articles.length) {
   console.log('  Article links (in the body; in = other articles linking here, out = articles linked):');

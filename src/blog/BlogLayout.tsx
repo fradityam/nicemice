@@ -13,11 +13,12 @@ import type { ArticleCard, PageHead, SiteAssets } from './types';
 
 // The page view, and whatsapp_click for every WhatsApp link (data-wa-button), as the app does
 // (src/analytics.ts): same event and parameters, the address without ?to=.
-// Then a "Salin" button on every quote in an article's body (the message templates), which
+// Then a "Salin" button on every quote in an article's body (the message templates; none on
+// the legal pages), which
 // copies its text. The buttons are added here, so without JavaScript (or a clipboard) there
 // are none. They send no Analytics event.
 const PAGE_SCRIPT = `(function () {
-  var quotes = document.querySelectorAll('.blog-body blockquote');
+  var quotes = document.querySelectorAll('.blog-body:not(.legal-body) blockquote');
   if (!quotes.length || !navigator.clipboard || !window.isSecureContext) return;
   var status = document.createElement('p');
   status.className = 'sr-only';
